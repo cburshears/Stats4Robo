@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-fetch": "^3.3.2",
+    "cookie-parser": "^1.4.6",
+    "obs-websocket-js": "^5.0.0"
+  }
+}
