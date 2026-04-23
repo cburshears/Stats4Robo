@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FRC Dashboard</title>
+</head>
+<body>
+
+<h1>FRC Dashboard</h1>
+
+<label>Team:</label>
+<input id="team" placeholder="4206"><br>
+
+<label>Date:</label>
+<input id="date" type="date"><br>
+
+<button onclick="save()">Save</button>
+
+<hr>
+
+<button onclick="go('current')">Current</button>
+<button onclick="go('color')">Next Color</button>
+<button onclick="go('matches')">Next Matches</button>
+<button onclick="go('scores')">Scores</button>
+
+<div id="output"></div>
+
+<script>
+const API_KEY = "PUT_YOUR_NEW_KEY_HERE";
+
+function save() {
+  localStorage.setItem("team", document.getElementById("team").value);
+  localStorage.setItem("date", document.getElementById("date").value);
+}
+
+function getInputs() {
+  return {
+    team: localStorage.getItem("team"),
+    date: localStorage.getItem("date")
+  };
+}
+
+async function getEvent(team, date) {
+  const res = await fetch(`https://www.thebluealliance.com/api/v3/team/frc${team}/events`, {
+    headers: { "X-TBA-Auth-Key": API_KEY }
+  });
+  const events = await res.json();
+
+  return events.find(e => date >= e.start_date && date <= e.end_date);
+}
+
+async function getMatches(eventKey) {
+  const res = await fetch(`https://www.thebluealliance.com/api/v3/event/${eventKey}/matches`, {
+    headers: { "X-TBA-Auth-Key": API_KEY }
+  });
+  return res.json();
+}
+
+function filter(matches, team) {
+  return matches
+    .filter(m =>
+      m.alliances.red.team_keys.includes("frc"+team) ||
+      m.alliances.blue.team_keys.includes("frc"+team)
+    )
+    .sort((a,b)=>a.match_number-b.match_number);
+}
+
+function color(match, team) {
+  return match.alliances.red.team_keys.includes("frc"+team) ? "RED" : "BLUE";
+}
+
+async function go(page) {
+  const { team, date } = getInputs();
+
+  const event = await getEvent(team, date);
+  const matches = await getMatches(event.key);
+  const list = filter(matches, team);
+
+  let html = "";
+
+  if (page === "current") {
+    const m = list.find(x => x.actual_time);
+    html = `<h1>Match ${m.match_number}</h1>`;
+  }
+
+  if (page === "color") {
+    const m = list.find(x => !x.actual_time);
+    html = `<h1 style="color:${color(m, team)}">${color(m, team)}</h1>`;
+  }
+
+  if (page === "matches") {
+    const next = list.filter(x=>!x.actual_time).slice(0,3);
+    html = next.map(m => `
+      <h3>Match ${m.match_number}</h3>
+      <p>${m.alliances.red.team_keys.join(", ")}</p>
+      <p>${m.alliances.blue.team_keys.join(", ")}</p>
+    `).join("");
+  }
+
+  if (page === "scores") {
+    html = list.map(m => `
+      <p>${m.match_number}: ${m.alliances.red.score}-${m.alliances.blue.score}</p>
+    `).join("");
+  }
+
+  document.getElementById("output").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
